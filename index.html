@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Plate and Pour Food Hub — Daily Closing</title>
+  <style>
+    :root {
+      --bg: #f6f1ea;
+      --card: #fffdf9;
+      --ink: #2b211b;
+      --muted: #7a6a5f;
+      --line: #e4d9cb;
+      --accent: #b85d3b;
+      --accent-dark: #94462a;
+      --ok: #2f6f4e;
+      --warn: #b45309;
+      --bad: #b91c1c;
+      --chip-bg: #efe6da;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px 14px 48px;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; }
+    .top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+    .sub { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+    .sync-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #e8dfd3;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+    .sync-badge.ok { background: #dff2e8; color: var(--ok); }
+    .sync-badge.warn { background: #fef3c7; color: var(--warn); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 10px rgba(43, 33, 27, 0.04);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .card-title { font-size: 14px; font-weight: 700; margin: 0; }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    .branches {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .branch-btn {
+      padding: 10px 8px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .branch-btn.active {
+      background: var(--ink);
+      color: #fff;
+      border-color: var(--ink);
+    }
+
+    .row-meta {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    input[type="date"], input[type="number"], input[type="text"] {
+      width: 100%;
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--ink);
+      font-size: 14px;
+    }
+    .item-row {
+      display: grid;
+      grid-template-columns: 1fr 78px 86px;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px dashed var(--line);
+    }
+    .item-row:last-child { border-bottom: none; }
+    .item-name { font-weight: 600; font-size: 13px; }
+    .item-price { font-size: 11px; color: var(--muted); }
+    .qty-input { text-align: center; font-weight: 700; }
+    .line-total { text-align: right; font-weight: 700; font-size: 13px; }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .chip {
+      border: 1px solid var(--line);
+      background: var(--chip-bg);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .exp-row {
+      display: grid;
+      grid-template-columns: 1.3fr 0.9fr 34px;
+      gap: 6px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    .icon-btn {
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--bad);
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sum-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 0;
+      font-size: 14px;
+    }
+    .sum-line.strong {
+      border-top: 1px solid var(--line);
+      margin-top: 6px;
+      padding-top: 10px;
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .variance-box {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: #f3ece2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 800;
+    }
+    .variance-box.ok { background: #dff2e8; color: var(--ok); }
+    .variance-box.bad { background: #fee2e2; color: var(--bad); }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn {
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .btn-primary:active { background: var(--accent-dark); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 9px; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(25, 19, 15, 0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 82vh;
+      overflow: auto;
+      background: var(--card);
+      border-radius: 20px 20px 0 0;
+      padding: 16px;
+    }
+    .hist-item {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 100;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Plate and Pour Food Hub</h1>
+        <p class="sub">Daily Closing Reconciliation (PHP)</p>
+      </div>
+      <div id="syncBadge" class="sync-badge warn">Local Mode</div>
+    </div>
+
+    <div class="card">
+      <div class="branches">
+        <button class="branch-btn active" data-branch="Main" onclick="selectBranch('Main')">Main</button>
+        <button class="branch-btn" data-branch="2nd" onclick="selectBranch('2nd')">2nd</button>
+        <button class="branch-btn" data-branch="Cart" onclick="selectBranch('Cart')">Cart</button>
+      </div>
+      <div class="row-meta">
+        <input id="closingDate" type="date" onchange="loadCurrentClosing()" />
+        <button class="btn btn-sm" onclick="openHistory()">History</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">Sales Items</h2>
+        <span class="muted">Qty × Price</span>
+      </div>
+      <div id="menuList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">Operating Expenses</h2>
+        <button class="btn btn-sm" onclick="addExpenseRow()">+ Add Expense</button>
+      </div>
+      <div id="expenseChips" class="chips"></div>
+      <div id="expenseList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">Cash Summary</h2>
+        <span id="expenseTotalBadge" class="muted">₱0.00</span>
+      </div>
+      <div class="sum-line">
+        <span>Total Sales</span>
+        <strong id="totalSales">₱0.00</strong>
+      </div>
+      <div class="sum-line">
+        <span>Operating Expenses</span>
+        <strong id="totalExpenses">-₱0.00</strong>
+      </div>
+      <div class="sum-line strong">
+        <span>Expected Cash</span>
+        <span id="expectedCash">₱0.00</span>
+      </div>
+      <div class="sum-line" style="margin-top:8px;">
+        <span>Actual Cash</span>
+        <div style="width:150px;">
+          <input id="actualCash" type="number" step="0.01" min="0" placeholder="0.00" oninput="recalc()" />
+        </div>
+      </div>
+      <div id="varianceBox" class="variance-box">
+        <span>Variance</span>
+        <span id="varianceValue">₱0.00</span>
+      </div>
+
+      <div class="actions">
+        <button class="btn" onclick="resetCurrent()">Clear</button>
+        <button class="btn btn-primary" onclick="saveClosing()">Save Closing</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="historyModal" class="modal-backdrop" onclick="if(event.target===this)closeHistory()">
+    <div class="modal">
+      <div class="card-head">
+        <h2 class="card-title">Saved Closings</h2>
+        <button class="btn btn-sm" onclick="closeHistory()">Close</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const DEFAULT_MENU = [
+      { id: "crispy_chicken", name: "Crispy chicken", price: 30 },
+      { id: "ngohiong", name: "Ngohiong", price: 15 },
+      { id: "siomai", name: "Siomai", price: 10 },
+      { id: "sausage", name: "Sausage", price: 10 },
+      { id: "chicharon_bulaklak", name: "Chicharon bulaklak", price: 30 },
+      { id: "puso", name: "Puso", price: 5 },
+      { id: "soft_drinks", name: "Soft drinks", price: 20 }
+    ];
+
+    const DEFAULT_CHIPS = ["Ice", "Gas", "Water", "Cooking Oil", "Disposable Gloves"];
+    const STORAGE_KEY_V6 = "pnp_closing_v6";
+    const STORAGE_KEY_V5 = "pnp_closing_v5";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAqf-YfbKn0IBxxRmfG2q2ezvmlxsgf9cI",
+      authDomain: "plate-and-pour-98201.firebaseapp.com",
+      projectId: "plate-and-pour-98201",
+      storageBucket: "plate-and-pour-98201.firebasestorage.app",
+      messagingSenderId: "127500374324",
+      appId: "1:127500374324:web:9c682c12e169df2c63d561"
+    };
+
+    let state = {
+      branch: "Main",
+      date: todayStr(),
+      records: {}
+    };
+    let db = null;
+
+    function todayStr() {
+      const d = new Date();
+      const off = d.getTimezoneOffset();
+      return new Date(d.getTime() - off * 60000).toISOString().slice(0, 10);
+    }
+
+    function fmtPHP(n) {
+      const num = Number(n) || 0;
+      const sign = num < 0 ? "-" : "";
+      return sign + "₱" + Math.abs(num).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function setSyncBadge(text, mode) {
+      const el = document.getElementById("syncBadge");
+      el.textContent = text;
+      el.className = "sync-badge " + (mode || "");
+    }
+
+    function loadStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_V6) || localStorage.getItem(STORAGE_KEY_V5);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            state.records = parsed.records || {};
+          }
+        }
+      } catch (e) {}
+    }
+
+    function saveStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_V6, JSON.stringify({ records: state.records }));
+      } catch (e) {}
+    }
+
+    function docKey(branch, date) {
+      return `${branch}_${date}`;
+    }
+
+    function emptyRecord(branch, date) {
+      const qtys = {};
+      DEFAULT_MENU.forEach(m => { qtys[m.id] = 0; });
+      return { branch, date, qtys, expenses: [], actualCash: "", updatedAt: 0 };
+    }
+
+    function getCurrentRecord() {
+      const k = docKey(state.branch, state.date);
+      if (!state.records[k]) {
+        state.records[k] = emptyRecord(state.branch, state.date);
+      }
+      return state.records[k];
+    }
+
+    function selectBranch(branch) {
+      state.branch = branch;
+      document.querySelectorAll(".branch-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.branch === branch);
+      });
+      loadCurrentClosing();
+    }
+
+    function renderMenu(rec) {
+      const box = document.getElementById("menuList");
+      box.innerHTML = "";
+      DEFAULT_MENU.forEach(item => {
+        const qty = Number(rec.qtys[item.id] || 0);
+        const row = document.createElement("div");
+        row.className = "item-row";
+        row.innerHTML = `
+          <div>
+            <div class="item-name">${item.name}</div>
+            <div class="item-price">₱${item.price}</div>
+          </div>
+          <input class="qty-input" type="number" min="0" step="1" value="${qty || ""}" placeholder="0" data-id="${item.id}" />
+          <div class="line-total" id="line_${item.id}">${fmtPHP(qty * item.price)}</div>
+        `;
+        const input = row.querySelector("input");
+        input.addEventListener("input", () => {
+          const val = Math.max(0, parseInt(input.value || "0", 10) || 0);
+          rec.qtys[item.id] = val;
+          document.getElementById("line_" + item.id).textContent = fmtPHP(val * item.price);
+          recalc();
+        });
+        box.appendChild(row);
+      });
+    }
+
+    function getLearnedChips() {
+      const counts = {};
+      Object.values(state.records).forEach(rec => {
+        (rec.expenses || []).forEach(exp => {
+          const name = (exp.name || "").trim();
+          if (!name) return;
+          if (name.toLowerCase() === "packaging") return;
+          counts[name] = (counts[name] || 0) + 1;
+        });
+      });
+      const learned = Object.entries(counts)
+        .sort((a, b) => b[1] - a[1])
+        .map(([n]) => n);
+      const merged = [...DEFAULT_CHIPS];
+      learned.forEach(n => {
+        if (!merged.some(x => x.toLowerCase() === n.toLowerCase())) {
+          merged.push(n);
+        }
+      });
+      return merged.slice(0, 10);
+    }
+
+    function renderChips() {
+      const box = document.getElementById("expenseChips");
+      box.innerHTML = "";
+      getLearnedChips().forEach(name => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip";
+        btn.textContent = "+ " + name;
+        btn.onclick = () => addExpenseRow(name, true);
+        box.appendChild(btn);
+      });
+    }
+
+    function renderExpenses(rec) {
+      const box = document.getElementById("expenseList");
+      box.innerHTML = "";
+      (rec.expenses || []).forEach((exp, idx) => {
+        const row = document.createElement("div");
+        row.className = "exp-row";
+        row.innerHTML = `
+          <input type="text" placeholder="Item (e.g. Ice)" value="${exp.name || ""}" />
+          <input type="number" step="0.01" min="0" placeholder="0.00" value="${exp.amount ?? ""}" />
+          <button type="button" class="icon-btn" aria-label="Remove">×</button>
+        `;
+        const [nameInp, amtInp, delBtn] = row.children;
+        nameInp.addEventListener("input", () => { rec.expenses[idx].name = nameInp.value; });
+        amtInp.addEventListener("input", () => { rec.expenses[idx].amount = amtInp.value; recalc(); });
+        delBtn.addEventListener("click", () => {
+          rec.expenses.splice(idx, 1);
+          renderExpenses(rec);
+          recalc();
+        });
+        box.appendChild(row);
+      });
+    }
+
+    function addExpenseRow(prefillName = "", focusAmount = false) {
+      const rec = getCurrentRecord();
+      rec.expenses = rec.expenses || [];
+      rec.expenses.push({ name: prefillName, amount: "" });
+      renderExpenses(rec);
+      const rows = document.getElementById("expenseList").children;
+      const last = rows[rows.length - 1];
+      if (last) {
+        const target = focusAmount ? last.children[1] : last.children[0];
+        target.focus();
+      }
+      recalc();
+    }
+
+    function recalc() {
+      const rec = getCurrentRecord();
+      let sales = 0;
+      DEFAULT_MENU.forEach(m => {
+        sales += (Number(rec.qtys[m.id] || 0)) * m.price;
+      });
+      let expenses = 0;
+      (rec.expenses || []).forEach(e => {
+        expenses += Number(e.amount || 0);
+      });
+      const expected = sales - expenses;
+      const actualRaw = document.getElementById("actualCash").value;
+      rec.actualCash = actualRaw;
+      const actual = actualRaw === "" ? expected : Number(actualRaw || 0);
+      const variance = actual - expected;
+
+      document.getElementById("totalSales").textContent = fmtPHP(sales);
+      document.getElementById("totalExpenses").textContent = "-" + fmtPHP(expenses);
+      document.getElementById("expenseTotalBadge").textContent = expenses > 0 ? "-" + fmtPHP(expenses) : "₱0.00";
+      document.getElementById("expectedCash").textContent = fmtPHP(expected);
+      document.getElementById("varianceValue").textContent = (variance > 0 ? "+" : "") + fmtPHP(variance);
+
+      const box = document.getElementById("varianceBox");
+      box.classList.remove("ok", "bad");
+      if (Math.abs(variance) < 0.005) box.classList.add("ok");
+      else box.classList.add("bad");
+    }
+
+    function loadCurrentClosing() {
+      document.getElementById("closingDate").value = state.date;
+      const rec = getCurrentRecord();
+      document.getElementById("actualCash").value = rec.actualCash ?? "";
+      renderMenu(rec);
+      renderChips();
+      renderExpenses(rec);
+      recalc();
+    }
+
+    function resetCurrent() {
+      const k = docKey(state.branch, state.date);
+      state.records[k] = emptyRecord(state.branch, state.date);
+      saveStorage();
+      loadCurrentClosing();
+      showToast("Cleared");
+    }
+
+    async function saveClosing() {
+      const rec = getCurrentRecord();
+      rec.actualCash = document.getElementById("actualCash").value;
+      rec.expenses = (rec.expenses || []).filter(e => (e.name || "").trim() || Number(e.amount || 0) > 0);
+      rec.updatedAt = Date.now();
+      saveStorage();
+      renderChips();
+      showToast("Saved locally");
+
+      if (db) {
+        setSyncBadge("Syncing...", "warn");
+        try {
+          await db.collection("closings").doc(docKey(rec.branch, rec.date)).set(rec, { merge: true });
+          setSyncBadge("Cloud Synced", "ok");
+          showToast("Synced to cloud");
+        } catch (e) {
+          setSyncBadge("Local Mode", "warn");
+        }
+      }
+    }
+
+    function openHistory() {
+      const list = document.getElementById("historyList");
+      const items = Object.values(state.records).sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.updatedAt || 0) - (a.updatedAt || 0));
+      if (!items.length) {
+        list.innerHTML = '<p class="muted">No saved closings yet.</p>';
+      } else {
+        list.innerHTML = items.map(rec => {
+          const sales = DEFAULT_MENU.reduce((s, m) => s + (Number(rec.qtys?.[m.id] || 0) * m.price), 0);
+          const exp = (rec.expenses || []).reduce((s, e) => s + Number(e.amount || 0), 0);
+          return `
+            <div class="hist-item">
+              <div class="card-head" style="margin-bottom:4px;">
+                <strong>${rec.date} · ${rec.branch}</strong>
+                <button class="btn btn-sm" onclick="inspectRecord('${rec.branch}','${rec.date}')">Inspect</button>
+              </div>
+              <div class="muted">Sales ${fmtPHP(sales)} · Expenses -${fmtPHP(exp)} · Expected ${fmtPHP(sales - exp)}</div>
+            </div>
+          `;
+        }).join("");
+      }
+      document.getElementById("historyModal").classList.add("open");
+    }
+
+    function closeHistory() {
+      document.getElementById("historyModal").classList.remove("open");
+    }
+
+    function inspectRecord(branch, date) {
+      state.branch = branch;
+      state.date = date;
+      document.querySelectorAll(".branch-btn").forEach(b => b.classList.toggle("active", b.dataset.branch === branch));
+      closeHistory();
+      loadCurrentClosing();
+    }
+
+    function initFirebaseCompat() {
+      const loadScript = (src) => new Promise((res, rej) => {
+        const s = document.createElement("script");
+        s.src = src;
+        s.onload = res;
+        s.onerror = rej;
+        document.head.appendChild(s);
+      });
+
+      Promise.resolve()
+        .then(() => loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"))
+        .then(() => loadScript("https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"))
+        .then(() => {
+          if (!window.firebase.apps.length) window.firebase.initializeApp(firebaseConfig);
+          db = window.firebase.firestore();
+          setSyncBadge("Cloud Synced", "ok");
+          db.collection("closings").onSnapshot(snap => {
+            snap.docChanges().forEach(ch => {
+              const data = ch.doc.data();
+              if (!data || !data.branch || !data.date) return;
+              const k = docKey(data.branch, data.date);
+              const local = state.records[k];
+              if (!local || (data.updatedAt || 0) >= (local.updatedAt || 0)) {
+                state.records[k] = data;
+              }
+            });
+            saveStorage();
+            renderChips();
+          }, () => setSyncBadge("Local Mode", "warn"));
+        })
+        .catch(() => setSyncBadge("Local Mode", "warn"));
+    }
+
+    loadStorage();
+    loadCurrentClosing();
+    initFirebaseCompat();
+  </script>
+</body>
+</html>
