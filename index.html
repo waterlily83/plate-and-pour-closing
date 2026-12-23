@@ -64,6 +64,7 @@
       margin-bottom: 10px;
       gap: 8px;
     }
+    .head-actions { display: flex; gap: 6px; align-items: center; }
     .card-title { font-size: 14px; font-weight: 700; margin: 0; }
     .muted { color: var(--muted); font-size: 12px; }
 
@@ -104,7 +105,6 @@
       font-size: 14px;
     }
 
-    /* Editorial Stock Card (START / STAFF MEAL / END) */
     .stock-card {
       border: 1px solid var(--line);
       border-radius: 16px;
@@ -219,9 +219,7 @@
       gap: 6px;
       align-items: center;
     }
-    .ded-custom-wrap {
-      margin-top: 6px;
-    }
+    .ded-custom-wrap { margin-top: 6px; }
     .icon-btn {
       height: 38px;
       border-radius: 10px;
@@ -275,6 +273,16 @@
       font-size: 14px;
       cursor: pointer;
     }
+    .btn-danger-outline {
+      border-color: #fecaca;
+      color: var(--bad);
+      background: #fff7f7;
+    }
+    .btn-danger {
+      background: var(--bad);
+      border-color: var(--bad);
+      color: #fff;
+    }
     .btn-primary {
       background: var(--accent);
       border-color: var(--accent);
@@ -296,11 +304,16 @@
     .modal {
       width: 100%;
       max-width: 560px;
-      max-height: 82vh;
+      max-height: 86vh;
       overflow: auto;
       background: var(--card);
       border-radius: 20px 20px 0 0;
       padding: 16px;
+    }
+    .modal.center {
+      border-radius: 18px;
+      margin: auto 14px;
+      max-width: 420px;
     }
     .hist-item {
       border: 1px solid var(--line);
@@ -308,6 +321,23 @@
       padding: 12px;
       margin-bottom: 10px;
       background: #fff;
+    }
+    .edit-menu-row {
+      display: grid;
+      grid-template-columns: 1.3fr 0.75fr 36px;
+      gap: 6px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+    .warn-box {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: var(--bad);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      margin: 8px 0 14px;
     }
     .toast {
       position: fixed;
@@ -352,8 +382,13 @@
 
     <div class="card">
       <div class="card-head">
-        <h2 class="card-title">Sales Items</h2>
-        <span class="muted">Sold = Start − End − Staff Meal</span>
+        <div>
+          <h2 class="card-title">Sales Items</h2>
+          <span class="muted">Sold = Start − End − Staff Meal</span>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-sm" onclick="openMenuEditor()">&lt;edit&gt;</button>
+        </div>
       </div>
       <div id="menuList"></div>
     </div>
@@ -412,12 +447,47 @@
       </div>
 
       <div class="actions">
-        <button class="btn" onclick="resetCurrent()">Clear</button>
+        <button class="btn btn-danger-outline" onclick="openClearAllModal()">Clear All</button>
         <button class="btn btn-primary" onclick="saveClosing()">Save Closing</button>
       </div>
     </div>
   </div>
 
+  <!-- Clear All Reconfirm Modal -->
+  <div id="clearAllModal" class="modal-backdrop" onclick="if(event.target===this)closeClearAllModal()">
+    <div class="modal center">
+      <div class="card-head">
+        <h2 class="card-title">Clear All Entries?</h2>
+        <button class="btn btn-sm" onclick="closeClearAllModal()">Cancel</button>
+      </div>
+      <div class="warn-box" id="clearAllSummary"></div>
+      <div class="actions">
+        <button class="btn" onclick="closeClearAllModal()">Keep Data</button>
+        <button class="btn btn-danger" onclick="confirmClearAll()">Yes, Clear All</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Menu Editor Modal -->
+  <div id="menuModal" class="modal-backdrop" onclick="if(event.target===this)closeMenuEditor()">
+    <div class="modal">
+      <div class="card-head">
+        <h2 class="card-title">Edit Sales Items</h2>
+        <button class="btn btn-sm" onclick="closeMenuEditor()">Close</button>
+      </div>
+      <p class="muted" style="margin-top:0;">Update item names or PHP prices, add new items, or delete unused ones.</p>
+      <div id="menuEditorList"></div>
+      <div class="actions" style="margin-top:12px;">
+        <button class="btn" onclick="addEditableMenuRow()">+ Add Item</button>
+        <button class="btn" onclick="restoreDefaultMenu()">Reset Defaults</button>
+      </div>
+      <div class="actions" style="grid-template-columns: 1fr; margin-top:8px;">
+        <button class="btn btn-primary" onclick="saveMenuEditor()">Save Item List</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Modal -->
   <div id="historyModal" class="modal-backdrop" onclick="if(event.target===this)closeHistory()">
     <div class="modal">
       <div class="card-head">
@@ -445,6 +515,7 @@
     const STAFF_OPTIONS = ["Joseph", "Mother", "Marvin", "Other"];
     const STORAGE_KEY_V6 = "pnp_closing_v6";
     const STORAGE_KEY_V5 = "pnp_closing_v5";
+    const MENU_STORAGE_KEY = "pnp_menu_v1";
 
     const firebaseConfig = {
       apiKey: "AIzaSyAqf-YfbKn0IBxxRmfG2q2ezvmlxsgf9cI",
@@ -455,6 +526,8 @@
       appId: "1:127500374324:web:9c682c12e169df2c63d561"
     };
 
+    let menuItems = DEFAULT_MENU.map(m => ({ ...m }));
+    let draftMenu = [];
     let state = { branch: "Main", date: todayStr(), records: {} };
     let db = null;
 
@@ -484,6 +557,32 @@
       el.className = "sync-badge " + (mode || "");
     }
 
+    function loadMenu() {
+      try {
+        const raw = localStorage.getItem(MENU_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length) {
+            menuItems = parsed
+              .filter(m => m && (m.name || "").trim())
+              .map((m, i) => ({
+                id: m.id || `item_${i}_${Date.now()}`,
+                name: String(m.name).trim(),
+                price: Math.max(0, Number(m.price) || 0)
+              }));
+            if (menuItems.length) return;
+          }
+        }
+      } catch (e) {}
+      menuItems = DEFAULT_MENU.map(m => ({ ...m }));
+    }
+
+    function saveMenu() {
+      try {
+        localStorage.setItem(MENU_STORAGE_KEY, JSON.stringify(menuItems));
+      } catch (e) {}
+    }
+
     function loadStorage() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_V6) || localStorage.getItem(STORAGE_KEY_V5);
@@ -504,14 +603,14 @@
 
     function emptyRecord(branch, date) {
       const stock = {};
-      DEFAULT_MENU.forEach(m => { stock[m.id] = { start: 0, meal: 0, end: 0 }; });
+      menuItems.forEach(m => { stock[m.id] = { start: 0, meal: 0, end: 0 }; });
       return { branch, date, stock, qtys: {}, expenses: [], deductions: [], actualCash: "", updatedAt: 0 };
     }
 
     function normalizeStock(rec) {
       rec.stock = rec.stock || {};
       rec.qtys = rec.qtys || {};
-      DEFAULT_MENU.forEach(m => {
+      menuItems.forEach(m => {
         if (!rec.stock[m.id]) {
           const legacySold = Number(rec.qtys[m.id] || 0);
           rec.stock[m.id] = { start: legacySold, meal: 0, end: 0 };
@@ -563,7 +662,7 @@
     function renderMenu(rec) {
       const box = document.getElementById("menuList");
       box.innerHTML = "";
-      DEFAULT_MENU.forEach((item, idx) => {
+      menuItems.forEach((item, idx) => {
         const s = rec.stock[item.id];
         const { sold, amount } = calcItem(rec, item.id, item.price);
         const card = document.createElement("div");
@@ -573,7 +672,7 @@
             <div>
               <div class="stock-kicker">ITEM ${idx + 1}</div>
               <div class="stock-name">${item.name}</div>
-              <div class="stock-price">₱${item.price.toFixed(2)} / unit</div>
+              <div class="stock-price">₱${Number(item.price).toFixed(2)} / unit</div>
             </div>
             <div class="stock-right">
               <div id="total_${item.id}" class="stock-total">${fmtPHP(amount)}</div>
@@ -610,6 +709,74 @@
         endInp.addEventListener("input", () => updateStockField(rec, item, "end", endInp.value));
         box.appendChild(card);
       });
+    }
+
+    function openMenuEditor() {
+      draftMenu = menuItems.map(m => ({ ...m }));
+      renderMenuEditor();
+      document.getElementById("menuModal").classList.add("open");
+    }
+
+    function closeMenuEditor() {
+      document.getElementById("menuModal").classList.remove("open");
+    }
+
+    function renderMenuEditor() {
+      const box = document.getElementById("menuEditorList");
+      box.innerHTML = "";
+      draftMenu.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "edit-menu-row";
+        row.innerHTML = `
+          <input type="text" placeholder="Item name" value="${item.name || ""}" />
+          <input type="number" min="0" step="0.01" placeholder="Price" value="${item.price ?? 0}" />
+          <button type="button" class="icon-btn" aria-label="Delete item">×</button>
+        `;
+        const [nameInp, priceInp, delBtn] = row.children;
+        nameInp.addEventListener("input", () => { draftMenu[idx].name = nameInp.value; });
+        priceInp.addEventListener("input", () => { draftMenu[idx].price = Math.max(0, Number(priceInp.value) || 0); });
+        delBtn.addEventListener("click", () => {
+          draftMenu.splice(idx, 1);
+          renderMenuEditor();
+        });
+        box.appendChild(row);
+      });
+    }
+
+    function addEditableMenuRow() {
+      draftMenu.push({
+        id: "custom_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name: "",
+        price: 0
+      });
+      renderMenuEditor();
+      const last = document.getElementById("menuEditorList").lastElementChild;
+      if (last) last.children[0].focus();
+    }
+
+    function restoreDefaultMenu() {
+      draftMenu = DEFAULT_MENU.map(m => ({ ...m }));
+      renderMenuEditor();
+      showToast("Defaults loaded");
+    }
+
+    function saveMenuEditor() {
+      const cleaned = draftMenu
+        .filter(m => (m.name || "").trim())
+        .map((m, i) => ({
+          id: m.id || `item_${i}_${Date.now()}`,
+          name: String(m.name).trim(),
+          price: Math.max(0, Number(m.price) || 0)
+        }));
+      if (!cleaned.length) {
+        showToast("Keep at least 1 item");
+        return;
+      }
+      menuItems = cleaned;
+      saveMenu();
+      closeMenuEditor();
+      loadCurrentClosing();
+      showToast("Sales items updated");
     }
 
     function getLearnedChips() {
@@ -750,7 +917,7 @@
       let sales = 0;
       let mealUnits = 0;
       const qtys = {};
-      DEFAULT_MENU.forEach(m => {
+      menuItems.forEach(m => {
         const { sold, amount, meal } = calcItem(rec, m.id, m.price);
         sales += amount;
         mealUnits += meal;
@@ -793,12 +960,31 @@
       recalc();
     }
 
-    function resetCurrent() {
+    function openClearAllModal() {
+      const rec = getCurrentRecord();
+      const expCount = (rec.expenses || []).length;
+      const dedCount = (rec.deductions || []).length;
+      document.getElementById("clearAllSummary").innerHTML = `
+        This will permanently delete <strong>all entries</strong> for <strong>${state.branch} · ${state.date}</strong>:
+        <br>• Sales stock (START, STAFF MEAL, END)
+        <br>• Operating expenses (${expCount} row${expCount === 1 ? "" : "s"})
+        <br>• Staff deductions (${dedCount} row${dedCount === 1 ? "" : "s"})
+        <br>• Actual cash input
+      `;
+      document.getElementById("clearAllModal").classList.add("open");
+    }
+
+    function closeClearAllModal() {
+      document.getElementById("clearAllModal").classList.remove("open");
+    }
+
+    function confirmClearAll() {
       const k = docKey(state.branch, state.date);
       state.records[k] = emptyRecord(state.branch, state.date);
       saveStorage();
+      closeClearAllModal();
       loadCurrentClosing();
-      showToast("Cleared");
+      showToast("All entries cleared");
     }
 
     async function saveClosing() {
@@ -835,7 +1021,7 @@
           normalizeStock(rec);
           let sales = 0;
           let mealUnits = 0;
-          DEFAULT_MENU.forEach(m => {
+          menuItems.forEach(m => {
             const c = calcItem(rec, m.id, m.price);
             sales += c.amount;
             mealUnits += c.meal;
@@ -899,6 +1085,7 @@
         .catch(() => setSyncBadge("Local Mode", "warn"));
     }
 
+    loadMenu();
     loadStorage();
     loadCurrentClosing();
     initFirebaseCompat();
