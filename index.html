@@ -21,12 +21,12 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
-      padding: 16px 14px 48px;
+      padding: 16px 14px 54px;
       background: var(--bg);
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
-    .wrap { max-width: 520px; margin: 0 auto; }
+    .wrap { max-width: 540px; margin: 0 auto; }
     .top {
       display: flex;
       justify-content: space-between;
@@ -93,7 +93,7 @@
       gap: 8px;
       align-items: center;
     }
-    input[type="date"], input[type="number"], input[type="text"] {
+    input[type="date"], input[type="number"], input[type="text"], select {
       width: 100%;
       padding: 10px 11px;
       border: 1px solid var(--line);
@@ -102,18 +102,41 @@
       color: var(--ink);
       font-size: 14px;
     }
+
     .item-row {
       display: grid;
-      grid-template-columns: 1fr 78px 86px;
+      grid-template-columns: 1fr 122px 84px;
       gap: 8px;
       align-items: center;
-      padding: 8px 0;
+      padding: 9px 0;
       border-bottom: 1px dashed var(--line);
     }
     .item-row:last-child { border-bottom: none; }
     .item-name { font-weight: 600; font-size: 13px; }
     .item-price { font-size: 11px; color: var(--muted); }
-    .qty-input { text-align: center; font-weight: 700; }
+    .stepper {
+      display: grid;
+      grid-template-columns: 34px 1fr 34px;
+      gap: 4px;
+      align-items: center;
+    }
+    .step-btn {
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--line);
+      background: var(--chip-bg);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .step-btn:active { background: var(--line); }
+    .qty-input {
+      padding: 7px 4px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 14px;
+    }
     .line-total { text-align: right; font-weight: 700; font-size: 13px; }
 
     .chips {
@@ -132,12 +155,15 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .exp-row {
+    .exp-row, .ded-row {
       display: grid;
-      grid-template-columns: 1.3fr 0.9fr 34px;
+      grid-template-columns: 1.25fr 0.85fr 34px;
       gap: 6px;
       margin-bottom: 8px;
       align-items: center;
+    }
+    .ded-row {
+      grid-template-columns: 0.95fr 1fr 0.8fr 34px;
     }
     .icon-btn {
       height: 38px;
@@ -212,7 +238,7 @@
     .modal-backdrop.open { display: flex; }
     .modal {
       width: 100%;
-      max-width: 520px;
+      max-width: 540px;
       max-height: 82vh;
       overflow: auto;
       background: var(--card);
@@ -270,7 +296,7 @@
     <div class="card">
       <div class="card-head">
         <h2 class="card-title">Sales Items</h2>
-        <span class="muted">Qty × Price</span>
+        <span class="muted">-/+ Qty × Price</span>
       </div>
       <div id="menuList"></div>
     </div>
@@ -286,6 +312,14 @@
 
     <div class="card">
       <div class="card-head">
+        <h2 class="card-title">Staff Deductions</h2>
+        <button class="btn btn-sm" onclick="addDeductionRow()">+ Add Deduction</button>
+      </div>
+      <div id="deductionList"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
         <h2 class="card-title">Cash Summary</h2>
         <span id="expenseTotalBadge" class="muted">₱0.00</span>
       </div>
@@ -296,6 +330,10 @@
       <div class="sum-line">
         <span>Operating Expenses</span>
         <strong id="totalExpenses">-₱0.00</strong>
+      </div>
+      <div class="sum-line">
+        <span>Staff Deductions</span>
+        <strong id="totalDeductions">-₱0.00</strong>
       </div>
       <div class="sum-line strong">
         <span>Expected Cash</span>
@@ -343,6 +381,7 @@
     ];
 
     const DEFAULT_CHIPS = ["Ice", "Gas", "Water", "Cooking Oil", "Disposable Gloves"];
+    const STAFF_OPTIONS = ["Joseph", "Mother", "Marvin", "Other"];
     const STORAGE_KEY_V6 = "pnp_closing_v6";
     const STORAGE_KEY_V5 = "pnp_closing_v5";
 
@@ -355,11 +394,7 @@
       appId: "1:127500374324:web:9c682c12e169df2c63d561"
     };
 
-    let state = {
-      branch: "Main",
-      date: todayStr(),
-      records: {}
-    };
+    let state = { branch: "Main", date: todayStr(), records: {} };
     let db = null;
 
     function todayStr() {
@@ -393,9 +428,7 @@
         const raw = localStorage.getItem(STORAGE_KEY_V6) || localStorage.getItem(STORAGE_KEY_V5);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed === "object") {
-            state.records = parsed.records || {};
-          }
+          if (parsed && typeof parsed === "object") state.records = parsed.records || {};
         }
       } catch (e) {}
     }
@@ -406,30 +439,38 @@
       } catch (e) {}
     }
 
-    function docKey(branch, date) {
-      return `${branch}_${date}`;
-    }
+    function docKey(branch, date) { return `${branch}_${date}`; }
 
     function emptyRecord(branch, date) {
       const qtys = {};
       DEFAULT_MENU.forEach(m => { qtys[m.id] = 0; });
-      return { branch, date, qtys, expenses: [], actualCash: "", updatedAt: 0 };
+      return { branch, date, qtys, expenses: [], deductions: [], actualCash: "", updatedAt: 0 };
     }
 
     function getCurrentRecord() {
       const k = docKey(state.branch, state.date);
-      if (!state.records[k]) {
-        state.records[k] = emptyRecord(state.branch, state.date);
-      }
-      return state.records[k];
+      if (!state.records[k]) state.records[k] = emptyRecord(state.branch, state.date);
+      const rec = state.records[k];
+      rec.qtys = rec.qtys || {};
+      rec.expenses = rec.expenses || [];
+      rec.deductions = rec.deductions || [];
+      return rec;
     }
 
     function selectBranch(branch) {
       state.branch = branch;
-      document.querySelectorAll(".branch-btn").forEach(b => {
-        b.classList.toggle("active", b.dataset.branch === branch);
-      });
+      document.querySelectorAll(".branch-btn").forEach(b => b.classList.toggle("active", b.dataset.branch === branch));
       loadCurrentClosing();
+    }
+
+    function setQty(rec, itemId, price, nextVal) {
+      const val = Math.max(0, parseInt(nextVal || "0", 10) || 0);
+      rec.qtys[itemId] = val;
+      const inp = document.getElementById("qty_" + itemId);
+      if (inp) inp.value = val || "";
+      const line = document.getElementById("line_" + itemId);
+      if (line) line.textContent = fmtPHP(val * price);
+      recalc();
     }
 
     function renderMenu(rec) {
@@ -444,16 +485,17 @@
             <div class="item-name">${item.name}</div>
             <div class="item-price">₱${item.price}</div>
           </div>
-          <input class="qty-input" type="number" min="0" step="1" value="${qty || ""}" placeholder="0" data-id="${item.id}" />
+          <div class="stepper">
+            <button type="button" class="step-btn" aria-label="Decrease">−</button>
+            <input id="qty_${item.id}" class="qty-input" type="number" min="0" step="1" value="${qty || ""}" placeholder="0" />
+            <button type="button" class="step-btn" aria-label="Increase">+</button>
+          </div>
           <div class="line-total" id="line_${item.id}">${fmtPHP(qty * item.price)}</div>
         `;
-        const input = row.querySelector("input");
-        input.addEventListener("input", () => {
-          const val = Math.max(0, parseInt(input.value || "0", 10) || 0);
-          rec.qtys[item.id] = val;
-          document.getElementById("line_" + item.id).textContent = fmtPHP(val * item.price);
-          recalc();
-        });
+        const [minusBtn, inp, plusBtn] = row.querySelector(".stepper").children;
+        minusBtn.onclick = () => setQty(rec, item.id, item.price, (rec.qtys[item.id] || 0) - 1);
+        plusBtn.onclick = () => setQty(rec, item.id, item.price, (rec.qtys[item.id] || 0) + 1);
+        inp.addEventListener("input", () => setQty(rec, item.id, item.price, inp.value));
         box.appendChild(row);
       });
     }
@@ -463,19 +505,14 @@
       Object.values(state.records).forEach(rec => {
         (rec.expenses || []).forEach(exp => {
           const name = (exp.name || "").trim();
-          if (!name) return;
-          if (name.toLowerCase() === "packaging") return;
+          if (!name || name.toLowerCase() === "packaging") return;
           counts[name] = (counts[name] || 0) + 1;
         });
       });
-      const learned = Object.entries(counts)
-        .sort((a, b) => b[1] - a[1])
-        .map(([n]) => n);
+      const learned = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([n]) => n);
       const merged = [...DEFAULT_CHIPS];
       learned.forEach(n => {
-        if (!merged.some(x => x.toLowerCase() === n.toLowerCase())) {
-          merged.push(n);
-        }
+        if (!merged.some(x => x.toLowerCase() === n.toLowerCase())) merged.push(n);
       });
       return merged.slice(0, 10);
     }
@@ -518,29 +555,58 @@
 
     function addExpenseRow(prefillName = "", focusAmount = false) {
       const rec = getCurrentRecord();
-      rec.expenses = rec.expenses || [];
       rec.expenses.push({ name: prefillName, amount: "" });
       renderExpenses(rec);
-      const rows = document.getElementById("expenseList").children;
-      const last = rows[rows.length - 1];
-      if (last) {
-        const target = focusAmount ? last.children[1] : last.children[0];
-        target.focus();
-      }
+      const last = document.getElementById("expenseList").lastElementChild;
+      if (last) (focusAmount ? last.children[1] : last.children[0]).focus();
+      recalc();
+    }
+
+    function renderDeductions(rec) {
+      const box = document.getElementById("deductionList");
+      box.innerHTML = "";
+      (rec.deductions || []).forEach((ded, idx) => {
+        const row = document.createElement("div");
+        row.className = "ded-row";
+        const opts = STAFF_OPTIONS.map(s => `<option value="${s}" ${ded.staff === s ? "selected" : ""}>${s}</option>`).join("");
+        row.innerHTML = `
+          <select>${opts}</select>
+          <input type="text" placeholder="Note (e.g. Cash adv)" value="${ded.note || ""}" />
+          <input type="number" step="0.01" min="0" placeholder="0.00" value="${ded.amount ?? ""}" />
+          <button type="button" class="icon-btn" aria-label="Remove">×</button>
+        `;
+        const [sel, noteInp, amtInp, delBtn] = row.children;
+        sel.addEventListener("change", () => { rec.deductions[idx].staff = sel.value; });
+        noteInp.addEventListener("input", () => { rec.deductions[idx].note = noteInp.value; });
+        amtInp.addEventListener("input", () => { rec.deductions[idx].amount = amtInp.value; recalc(); });
+        delBtn.addEventListener("click", () => {
+          rec.deductions.splice(idx, 1);
+          renderDeductions(rec);
+          recalc();
+        });
+        box.appendChild(row);
+      });
+    }
+
+    function addDeductionRow() {
+      const rec = getCurrentRecord();
+      rec.deductions.push({ staff: STAFF_OPTIONS[0], note: "", amount: "" });
+      renderDeductions(rec);
+      const last = document.getElementById("deductionList").lastElementChild;
+      if (last) last.children[1].focus();
       recalc();
     }
 
     function recalc() {
       const rec = getCurrentRecord();
       let sales = 0;
-      DEFAULT_MENU.forEach(m => {
-        sales += (Number(rec.qtys[m.id] || 0)) * m.price;
-      });
+      DEFAULT_MENU.forEach(m => { sales += Number(rec.qtys[m.id] || 0) * m.price; });
       let expenses = 0;
-      (rec.expenses || []).forEach(e => {
-        expenses += Number(e.amount || 0);
-      });
-      const expected = sales - expenses;
+      (rec.expenses || []).forEach(e => { expenses += Number(e.amount || 0); });
+      let deductions = 0;
+      (rec.deductions || []).forEach(d => { deductions += Number(d.amount || 0); });
+
+      const expected = sales - expenses - deductions;
       const actualRaw = document.getElementById("actualCash").value;
       rec.actualCash = actualRaw;
       const actual = actualRaw === "" ? expected : Number(actualRaw || 0);
@@ -548,14 +614,14 @@
 
       document.getElementById("totalSales").textContent = fmtPHP(sales);
       document.getElementById("totalExpenses").textContent = "-" + fmtPHP(expenses);
-      document.getElementById("expenseTotalBadge").textContent = expenses > 0 ? "-" + fmtPHP(expenses) : "₱0.00";
+      document.getElementById("totalDeductions").textContent = "-" + fmtPHP(deductions);
+      document.getElementById("expenseTotalBadge").textContent = (expenses + deductions) > 0 ? "-" + fmtPHP(expenses + deductions) : "₱0.00";
       document.getElementById("expectedCash").textContent = fmtPHP(expected);
       document.getElementById("varianceValue").textContent = (variance > 0 ? "+" : "") + fmtPHP(variance);
 
       const box = document.getElementById("varianceBox");
       box.classList.remove("ok", "bad");
-      if (Math.abs(variance) < 0.005) box.classList.add("ok");
-      else box.classList.add("bad");
+      box.classList.add(Math.abs(variance) < 0.005 ? "ok" : "bad");
     }
 
     function loadCurrentClosing() {
@@ -565,6 +631,7 @@
       renderMenu(rec);
       renderChips();
       renderExpenses(rec);
+      renderDeductions(rec);
       recalc();
     }
 
@@ -580,6 +647,7 @@
       const rec = getCurrentRecord();
       rec.actualCash = document.getElementById("actualCash").value;
       rec.expenses = (rec.expenses || []).filter(e => (e.name || "").trim() || Number(e.amount || 0) > 0);
+      rec.deductions = (rec.deductions || []).filter(d => (d.note || "").trim() || Number(d.amount || 0) > 0);
       rec.updatedAt = Date.now();
       saveStorage();
       renderChips();
@@ -606,13 +674,14 @@
         list.innerHTML = items.map(rec => {
           const sales = DEFAULT_MENU.reduce((s, m) => s + (Number(rec.qtys?.[m.id] || 0) * m.price), 0);
           const exp = (rec.expenses || []).reduce((s, e) => s + Number(e.amount || 0), 0);
+          const ded = (rec.deductions || []).reduce((s, d) => s + Number(d.amount || 0), 0);
           return `
             <div class="hist-item">
               <div class="card-head" style="margin-bottom:4px;">
                 <strong>${rec.date} · ${rec.branch}</strong>
                 <button class="btn btn-sm" onclick="inspectRecord('${rec.branch}','${rec.date}')">Inspect</button>
               </div>
-              <div class="muted">Sales ${fmtPHP(sales)} · Expenses -${fmtPHP(exp)} · Expected ${fmtPHP(sales - exp)}</div>
+              <div class="muted">Sales ${fmtPHP(sales)} · Exp -${fmtPHP(exp)} · Ded -${fmtPHP(ded)} · Expected ${fmtPHP(sales - exp - ded)}</div>
             </div>
           `;
         }).join("");
@@ -620,9 +689,7 @@
       document.getElementById("historyModal").classList.add("open");
     }
 
-    function closeHistory() {
-      document.getElementById("historyModal").classList.remove("open");
-    }
+    function closeHistory() { document.getElementById("historyModal").classList.remove("open"); }
 
     function inspectRecord(branch, date) {
       state.branch = branch;
