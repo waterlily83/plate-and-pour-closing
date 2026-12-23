@@ -215,11 +215,26 @@
     }
     .ded-row {
       display: grid;
-      grid-template-columns: 0.92fr 1fr 0.78fr 34px;
+      grid-template-columns: 1.05fr 1fr 0.78fr 34px;
       gap: 6px;
       align-items: center;
     }
-    .ded-custom-wrap { margin-top: 6px; }
+    .staff-inline-wrap {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .staff-reset-btn {
+      flex: 0 0 32px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
     .icon-btn {
       height: 38px;
       border-radius: 10px;
@@ -387,7 +402,7 @@
           <span class="muted">Sold = Start − End − Staff Meal</span>
         </div>
         <div class="head-actions">
-          <button class="btn btn-sm" onclick="openMenuEditor()">&lt;edit&gt;</button>
+          <button class="btn btn-sm" onclick="openMenuEditor()">EDIT</button>
         </div>
       </div>
       <div id="menuList"></div>
@@ -860,30 +875,56 @@
         const block = document.createElement("div");
         block.className = "ded-block";
         const opts = STAFF_OPTIONS.map(s => `<option value="${s}" ${mode === s ? "selected" : ""}>${s}</option>`).join("");
+        const staffFieldHtml = mode === "Other"
+          ? `<div class="staff-inline-wrap">
+               <input type="text" class="custom-staff-inp" placeholder="Name" value="${ded.customStaff || ""}" />
+               <button type="button" class="staff-reset-btn" title="Back to list" aria-label="Back to staff list">↺</button>
+             </div>`
+          : `<select class="staff-sel">${opts}</select>`;
+
         block.innerHTML = `
           <div class="ded-row">
-            <select>${opts}</select>
+            ${staffFieldHtml}
             <input type="text" placeholder="Note (e.g. Cash adv)" value="${ded.note || ""}" />
             <input type="number" step="0.01" min="0" placeholder="0.00" value="${ded.amount ?? ""}" />
             <button type="button" class="icon-btn" aria-label="Remove">×</button>
           </div>
-          ${mode === "Other" ? `
-            <div class="ded-custom-wrap">
-              <input type="text" class="custom-staff-inp" placeholder="Type staff name (e.g. Arjie, Vic)" value="${ded.customStaff || ""}" />
-            </div>
-          ` : ""}
         `;
         const row = block.querySelector(".ded-row");
-        const [sel, noteInp, amtInp, delBtn] = row.children;
-        sel.addEventListener("change", () => {
-          rec.deductions[idx].staffMode = sel.value;
-          rec.deductions[idx].staff = sel.value === "Other" ? ((rec.deductions[idx].customStaff || "").trim() || "Other") : sel.value;
-          renderDeductions(rec);
-          if (sel.value === "Other") {
-            const inp = document.getElementById("deductionList").children[idx]?.querySelector(".custom-staff-inp");
-            if (inp) inp.focus();
-          }
-        });
+        const noteInp = row.children[1];
+        const amtInp = row.children[2];
+        const delBtn = row.children[3];
+
+        const sel = row.querySelector(".staff-sel");
+        if (sel) {
+          sel.addEventListener("change", () => {
+            rec.deductions[idx].staffMode = sel.value;
+            rec.deductions[idx].staff = sel.value === "Other" ? ((rec.deductions[idx].customStaff || "").trim() || "Other") : sel.value;
+            renderDeductions(rec);
+            if (sel.value === "Other") {
+              const inp = document.getElementById("deductionList").children[idx]?.querySelector(".custom-staff-inp");
+              if (inp) inp.focus();
+            }
+          });
+        }
+
+        const customInp = row.querySelector(".custom-staff-inp");
+        if (customInp) {
+          customInp.addEventListener("input", () => {
+            rec.deductions[idx].customStaff = customInp.value;
+            rec.deductions[idx].staff = customInp.value.trim() || "Other";
+          });
+        }
+
+        const resetBtn = row.querySelector(".staff-reset-btn");
+        if (resetBtn) {
+          resetBtn.addEventListener("click", () => {
+            rec.deductions[idx].staffMode = STAFF_OPTIONS[0];
+            rec.deductions[idx].staff = STAFF_OPTIONS[0];
+            renderDeductions(rec);
+          });
+        }
+
         noteInp.addEventListener("input", () => { rec.deductions[idx].note = noteInp.value; });
         amtInp.addEventListener("input", () => { rec.deductions[idx].amount = amtInp.value; recalc(); });
         delBtn.addEventListener("click", () => {
@@ -891,14 +932,6 @@
           renderDeductions(rec);
           recalc();
         });
-
-        const customInp = block.querySelector(".custom-staff-inp");
-        if (customInp) {
-          customInp.addEventListener("input", () => {
-            rec.deductions[idx].customStaff = customInp.value;
-            rec.deductions[idx].staff = customInp.value.trim() || "Other";
-          });
-        }
         box.appendChild(block);
       });
     }
